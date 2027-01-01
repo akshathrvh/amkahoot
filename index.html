@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&family=Playfair+Display:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
   :root {
@@ -609,7 +609,7 @@ const SETTINGS = {
   maxPoints: 1000,        // points for an instant correct answer (Kahoot style)
   readSeconds: 4,         // time to read the question before answers appear
   leaderboardEvery: 5,    // show the leaderboard after every N questions
-  roomPrefix: "mk-wedding-quiz-"
+  topicPrefix: "mk-wedding-quiz/v3/"
 };
 
 /* ========================================================= */
@@ -617,9 +617,14 @@ const SHAPES = ["▲", "◆", "●", "■"];
 const COLORS = ["var(--red)", "var(--blue)", "var(--yellow)", "var(--green)"];
 const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
-const PEER_OPTS = params.get("peerhost")
-  ? { host: params.get("peerhost"), port: +(params.get("peerport") || 9000), path: "/", secure: false }
-  : {};
+// Free public relay servers (MQTT over secure WebSocket). The host picks the
+// first one that works and puts its number in the QR link for the phones.
+const BROKERS = params.get("broker") ? [params.get("broker")] : [
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt"
+];
+const ONLINE_MS = 15000;   // a phone counts as online if heard from in the last 15 s
 
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -629,7 +634,7 @@ function randCode(n = 5) { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return 
 function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 function withParams(extra) {
   const p = new URLSearchParams();
-  if (params.get("peerhost")) { p.set("peerhost", params.get("peerhost")); p.set("peerport", params.get("peerport") || 9000); }
+  if (params.get("broker")) p.set("broker", params.get("broker"));
   Object.entries(extra).forEach(([k, v]) => p.set(k, v));
   return location.origin + location.pathname + "?" + p.toString();
 }
@@ -657,14 +662,14 @@ function confetti() {
 /* =========================================================
    HOST (big screen)
    ========================================================= */
-const HOST_KEY = "wedding-quiz-host-v2";
+const HOST_KEY = "wedding-quiz-host-v3";
 let H = null;              // saved game state
-const conns = new Map();   // pid -> connection (not saved)
-let peer = null, timerRAF = null, readTimeout = null;
+const lastSeen = {};       // pid -> time we last heard from that phone (not saved)
+let client = null, timerRAF = null, readTimeout = null;
 const seenNames = new Set();
 
 function freshHost() {
-  return { screen: "start", room: null, idx: -1, players: {}, phase: null, q: null, quizDone: 0 };
+  return { screen: "start", room: null, broker: 0, idx: -1, players: {}, phase: null, q: null, quizDone: 0 };
 }
 function saveHost() { store(HOST_KEY, H); }
 
@@ -697,34 +702,28 @@ function hostStart() {
   };
 }
 
-function openRoom(attempt = 0) {
-  app.innerHTML = `<div class="center"><div class="spinner"></div><p class="sub">Opening the game room…</p></div>`;
-  if (peer) { try { peer.destroy(); } catch (e) {} }
-  peer = new Peer(SETTINGS.roomPrefix + H.room, PEER_OPTS);
-  peer.on("open", () => { saveHost(); hostRender(); });
-  peer.on("connection", onPlayerConnection);
-  peer.on("disconnected", () => { toast("Reconnecting to the game server…", 0); setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
-  peer.on("error", err => {
-    if (err.type === "unavailable-id") {
-      // Room still held from before a refresh: wait for it to free up
-      if (attempt < 10) return setTimeout(() => openRoom(attempt + 1), 3000);
-      if (H.screen === "lobby" && !Object.keys(H.players).length) { H.room = randCode(); return openRoom(0); }
-    }
-    if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) {
-      toast("Can't reach the game server, retrying…", 0);
-      return setTimeout(() => openRoom(attempt + 1), 3000);
-    }
-    console.warn("peer error", err.type, err);
-  });
-  peer.on("open", () => toast(""));
-}
+function topic(room) { return SETTINGS.topicPrefix + room; }
 
-function onPlayerConnection(conn) {
-  conn.on("data", d => onPlayerMessage(conn, d));
-  conn.on("close", () => {
-    if (conn.pid && conns.get(conn.pid) === conn) conns.delete(conn.pid);
-    updateLive();
+function openRoom() {
+  app.innerHTML = `<div class="center"><div class="spinner"></div><p class="sub">Opening the game room…</p></div>`;
+  if (client) { try { client.end(true); } catch (e) {} }
+  const b = Math.min(H.broker || 0, BROKERS.length - 1);
+  let opened = false;
+  client = mqtt.connect(BROKERS[b], { clientId: "host-" + H.room + "-" + randCode(4), clean: true, reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20 });
+  const fallback = setTimeout(() => {
+    // This relay didn't answer: try the next one (only before anyone has joined)
+    if (!opened && b < BROKERS.length - 1 && !Object.keys(H.players).length) { H.broker = b + 1; saveHost(); openRoom(); }
+  }, 9000);
+  client.on("connect", () => {
+    client.subscribe(topic(H.room) + "/h", { qos: 1 }, () => {
+      toast("");
+      if (!opened) { opened = true; clearTimeout(fallback); saveHost(); hostRender(); }
+      syncAll();
+    });
   });
+  client.on("message", (_t, buf) => { try { onPlayerMessage(JSON.parse(buf.toString())); } catch (e) {} });
+  client.on("reconnect", () => { if (opened) toast("Reconnecting to the game server…", 0); });
+  client.on("offline", () => { if (opened) toast("Laptop is offline, reconnecting…", 0); });
 }
 
 function uniqueName(name, pid) {
@@ -734,38 +733,48 @@ function uniqueName(name, pid) {
   return n;
 }
 
-function onPlayerMessage(conn, d) {
+function isOnline(pid) { return Date.now() - (lastSeen[pid] || 0) < ONLINE_MS; }
+
+function onPlayerMessage(d) {
   if (!d || typeof d !== "object") return;
+  const pid = String(d.pid || "").slice(0, 40);
+  if (!pid) return;
+  const wasOnline = isOnline(pid);
+  lastSeen[pid] = Date.now();
+  if (d.t === "ping") {
+    if (!H.players[pid]) return send(pid, { t: "rejoin" });
+    if (!wasOnline) { send(pid, stateFor(pid)); updateLive(); }
+    return;
+  }
   if (d.t === "join") {
-    const pid = String(d.pid || "").slice(0, 40);
     const name = String(d.name || "").trim().slice(0, 20) || "Guest";
-    if (!pid) return;
-    conn.pid = pid;
-    const old = conns.get(pid);
-    if (old && old !== conn) { try { old.close(); } catch (e) {} }
-    conns.set(pid, conn);
-    if (!H.players[pid]) H.players[pid] = { name: uniqueName(name, pid), score: 0, base: 0, streak: 0 };
+    const isNew = !H.players[pid];
+    if (isNew) H.players[pid] = { name: uniqueName(name, pid), score: 0, base: 0, streak: 0 };
     saveHost();
     send(pid, { t: "joined", name: H.players[pid].name });
     send(pid, stateFor(pid));
-    if (H.screen === "lobby") { beep(660, .15, "triangle", .1); hostRender(); } else updateLive();
+    if (H.screen === "lobby") { if (isNew) beep(660, .15, "triangle", .1); hostRender(); } else updateLive();
+    return;
   }
-  if (d.t === "answer" && conn.pid && H.players[conn.pid]) {
+  if (d.t === "answer" && H.players[pid]) {
     const q = H.q;
-    if (H.screen !== "item" || H.phase !== "asking" || !q || q.idx !== d.idx || q.answers[conn.pid]) return;
+    if (H.screen !== "item" || H.phase !== "asking" || !q || q.idx !== d.idx) return;
+    if (q.answers[pid]) return send(pid, { t: "locked" });
     const choice = d.choice | 0;
     if (choice < 0 || choice >= QUIZ.items[H.idx].answers.length) return;
-    q.answers[conn.pid] = { choice, ms: Math.max(0, Date.now() - q.startAt) };
+    q.answers[pid] = { choice, ms: Math.max(0, Date.now() - q.startAt) };
     saveHost();
-    send(conn.pid, { t: "locked" });
+    send(pid, { t: "locked" });
     updateLive();
-    const live = [...conns.keys()].filter(p => H.players[p]);
+    const live = Object.keys(H.players).filter(isOnline);
     if (live.length && live.every(p => q.answers[p])) setTimeout(() => { if (H.phase === "asking") reveal(); }, 600);
   }
 }
 
-function send(pid, msg) { const c = conns.get(pid); if (c && c.open) { try { c.send(msg); } catch (e) {} } }
-function syncAll() { for (const pid of conns.keys()) send(pid, stateFor(pid)); }
+function send(pid, msg) {
+  if (client && client.connected) client.publish(topic(H.room) + "/p/" + pid, JSON.stringify(msg), { qos: 1 });
+}
+function syncAll() { for (const pid of Object.keys(H.players)) send(pid, stateFor(pid)); }
 
 function ranks() {
   const list = Object.entries(H.players).sort((a, b) => b[1].score - a[1].score);
@@ -883,7 +892,7 @@ function hostNext() {
 }
 
 /* ---------- Host rendering ---------- */
-function joinUrl() { return withParams({ join: H.room }); }
+function joinUrl() { return withParams(H.broker ? { join: H.room, b: H.broker } : { join: H.room }); }
 function qrImg(url) {
   try { const q = qrcode(0, "M"); q.addData(url); q.make(); return `<img src="${q.createDataURL(10, 2)}" alt="QR code">`; }
   catch (e) { return `<p>QR unavailable</p>`; }
@@ -901,7 +910,7 @@ function media(it) {
   }
   return it.image ? `<img src="${esc(it.image)}" alt="">` : `<div class="noimg">💕</div>`;
 }
-function liveCount() { return [...conns.keys()].filter(p => H.players[p]).length; }
+function liveCount() { return Object.keys(H.players).filter(isOnline).length; }
 function updateLive() {
   const a = document.getElementById("acount"); if (a && H.q) a.textContent = Object.keys(H.q.answers).length;
   const pc = document.getElementById("pcount"); if (pc) pc.textContent = liveCount();
@@ -1046,6 +1055,8 @@ function renderOutro() {
   confetti();
 }
 
+setInterval(() => { if (H && H.screen !== "start") updateLive(); }, 3000);
+
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;
   if (["Space", "ArrowRight", "Enter"].includes(e.code)) {
@@ -1062,10 +1073,11 @@ document.addEventListener("keydown", e => {
 /* =========================================================
    PLAYER (phone)
    ========================================================= */
-const P = { room: null, pid: null, name: null, peer: null, conn: null, score: 0, last: null, retry: null };
+const P = { room: null, pid: null, name: null, broker: 0, client: null, score: 0, last: null, joined: false, joinTimer: null, pingTimer: null, slowTimer: null };
 
 function playerInit(room) {
   P.room = room.toUpperCase();
+  P.broker = Math.min(+(params.get("b") || 0), BROKERS.length - 1);
   P.pid = load("wq-pid") || ("p" + Math.random().toString(36).slice(2) + Date.now().toString(36));
   store("wq-pid", P.pid);
   const saved = load("wq-player");
@@ -1104,38 +1116,46 @@ function playerStatus(html, cls = "") {
 }
 
 function playerConnect() {
-  clearTimeout(P.retry);
-  if (!P.last) playerStatus(`<div class="spinner"></div><div>Connecting to the game…</div>`);
-  if (!P.peer || P.peer.destroyed) {
-    P.peer = new Peer(undefined, PEER_OPTS);
-    P.peer.on("open", openConn);
-    P.peer.on("disconnected", () => { try { P.peer.reconnect(); } catch (e) {} });
-    P.peer.on("error", err => {
-      if (err.type === "peer-unavailable") {
-        playerStatus(`<div class="emoji">🔎</div><div class="big" style="font-size:1.4rem">Waiting for the game ${esc(P.room)} to open…</div><div class="hint">Keep this page open</div>`);
-      } else if (!P.conn || !P.conn.open) {
-        toast("Connection problem, retrying…");
-      }
-      scheduleRetry();
-    });
-  } else if (P.peer.open) openConn();
+  if (!P.last) playerStatus(`<div class="spinner"></div><div>Connecting to the game…</div><div class="hint" id="slow"></div>`);
+  clearTimeout(P.slowTimer);
+  P.slowTimer = setTimeout(() => {
+    const s = document.getElementById("slow");
+    if (s && !P.joined) s.textContent = "Taking a while… check your phone has internet (Wi-Fi or mobile data).";
+  }, 10000);
+  if (P.client) { try { P.client.end(true); } catch (e) {} }
+  const c = mqtt.connect(BROKERS[P.broker], { clientId: "p-" + P.pid.slice(-10) + "-" + randCode(4), clean: true, reconnectPeriod: 2000, connectTimeout: 10000, keepalive: 20 });
+  P.client = c;
+  c.on("connect", () => {
+    toast("");
+    c.subscribe(topic(P.room) + "/p/" + P.pid, { qos: 1 }, () => { P.joined = false; sendJoin(); });
+  });
+  c.on("message", (_t, buf) => { try { onHostMessage(JSON.parse(buf.toString())); } catch (e) {} });
+  c.on("reconnect", () => toast("Reconnecting…", 0));
+  c.on("offline", () => toast("No internet, reconnecting…", 0));
+  clearInterval(P.pingTimer);
+  P.pingTimer = setInterval(() => pub({ t: "ping" }), 5000);
 }
-
-function openConn() {
-  if (P.conn && P.conn.open) return;
-  const c = P.peer.connect(SETTINGS.roomPrefix + P.room, { reliable: true });
-  P.conn = c;
-  c.on("open", () => { toast(""); c.send({ t: "join", pid: P.pid, name: P.name }); });
-  c.on("data", onHostMessage);
-  c.on("close", () => { if (P.conn === c) { toast("Lost connection, reconnecting…", 0); scheduleRetry(); } });
-  c.on("error", () => scheduleRetry());
+function topic(room) { return SETTINGS.topicPrefix + room; }
+function pub(msg) {
+  if (P.client && P.client.connected) P.client.publish(topic(P.room) + "/h", JSON.stringify({ ...msg, pid: P.pid }), { qos: 1 });
 }
-function scheduleRetry() { clearTimeout(P.retry); P.retry = setTimeout(playerConnect, 2500); }
+function sendJoin() {
+  pub({ t: "join", name: P.name });
+  clearTimeout(P.joinTimer);
+  // No answer from the laptop yet: the game may not be open, keep asking
+  P.joinTimer = setTimeout(() => {
+    if (P.joined) return;
+    if (!P.last) playerStatus(`<div class="emoji">🔎</div><div class="big" style="font-size:1.4rem">Waiting for game ${esc(P.room)} to open…</div><div class="hint">Keep this page open</div>`);
+    sendJoin();
+  }, 5000);
+}
 
 function onHostMessage(m) {
   if (!m || typeof m !== "object") return;
+  if (m.t !== "rejoin") { P.joined = true; clearTimeout(P.joinTimer); }
   if (typeof m.score === "number") P.score = m.score;
-  if (m.t === "joined") { P.name = m.name; store("wq-player", { room: P.room, name: P.name }); return; }
+  if (m.t === "rejoin") { P.joined = false; return sendJoin(); }
+  if (m.t === "joined") { P.joined = true; clearTimeout(P.joinTimer); P.name = m.name; store("wq-player", { room: P.room, name: P.name }); return; }
   P.last = m;
   if (m.t === "wait") return playerStatus(`<div class="emoji">💍</div><div class="big" style="font-size:1.5rem">${esc(m.msg)}</div>`);
   if (m.t === "q") return playerQuestion(m);
@@ -1169,14 +1189,14 @@ function playerQuestion(m) {
       </div>
     </div>`;
   app.querySelectorAll(".pbtn").forEach(b => b.onclick = () => {
-    if (!P.conn || !P.conn.open) return toast("Reconnecting… try again in a second");
-    P.conn.send({ t: "answer", idx: m.idx, choice: +b.dataset.i });
+    if (!P.client || !P.client.connected) return toast("Reconnecting… try again in a second");
+    pub({ t: "answer", idx: m.idx, choice: +b.dataset.i });
     playerStatus(`<div class="spinner"></div><div class="big" style="font-size:1.6rem">Answer sent…</div>`);
   });
 }
 
 /* ---------- Boot ---------- */
-if (typeof Peer === "undefined") {
+if (typeof mqtt === "undefined") {
   app.innerHTML = `<div class="center"><h2 class="h">Couldn't load the game</h2><p class="sub">Check the internet connection and reload the page.</p></div>`;
 } else if (params.get("join")) {
   playerInit(params.get("join"));
