@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>How well do you know Marina &amp; Akshath?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&family=Playfair+Display:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root {
+    --bg1: #2a0f3d; --bg2: #5b1a5e; --gold: #f2c46d; --ink: #fff;
+    --muted: rgba(255,255,255,.72); --card: rgba(255,255,255,.1);
+    --red: #e21b3c; --blue: #1368ce; --yellow: #d89e00; --green: #26890c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Montserrat", system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(1200px 800px at 20% 10%, var(--bg2), var(--bg1));
+    overflow: hidden; -webkit-tap-highlight-color: transparent;
+  }
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 4vw; gap: 2.5vh; min-height: 0; }
+  h1.title { font-family: "Playfair Display", serif; font-size: clamp(2rem, 6vw, 5.5rem); line-height: 1.05; }
+  h1.title em { color: var(--gold); font-style: italic; }
+  h2.h { font-family: "Playfair Display", serif; font-size: clamp(1.8rem, 4vw, 3.5rem); }
+  .sub { font-size: clamp(1rem, 2vw, 1.6rem); color: var(--muted); max-width: 60ch; }
+  .rings { font-size: clamp(3rem, 8vw, 6rem); }
+  .btn {
+    font: 700 clamp(1rem, 1.6vw, 1.4rem) "Montserrat", sans-serif; background: var(--gold); color: #2a0f3d;
+    border: 0; border-radius: 999px; padding: .9em 2em; cursor: pointer; box-shadow: 0 6px 0 #b8893a;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8893a; }
+  .btn:disabled { opacity: .5; }
+  .btn.ghost { background: transparent; color: var(--ink); box-shadow: none; border: 2px solid rgba(255,255,255,.4); }
+  .btn.small { padding: .5em 1.4em; }
+  .row { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; align-items: center; }
+  input.field {
+    width: min(420px, 86vw); border-radius: 14px; border: 0; padding: .9rem 1rem; text-align: center;
+    font: 700 1.4rem "Montserrat", sans-serif; background: #fff; color: #2a0f3d;
+  }
+  .hint { font-size: .95rem; color: var(--muted); }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5vh 2vw; font-weight: 700; color: var(--muted); font-size: clamp(.9rem, 1.3vw, 1.2rem); }
+  .pill { background: var(--card); padding: .4em 1em; border-radius: 999px; color: #fff; }
+  .pill.double { background: var(--gold); color: #2a0f3d; }
+  .pill.join { font-size: .9em; }
+
+  /* Lobby */
+  .lobby { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4vw; padding: 4vh 4vw; align-items: center; min-height: 0; }
+  .qrbox { background: #fff; padding: 2vh; border-radius: 20px; text-align: center; color: #2a0f3d; }
+  .qrbox img { width: min(38vh, 34vw); height: auto; image-rendering: pixelated; display: block; }
+  .qrbox .code { font-weight: 900; font-size: clamp(1.4rem, 3vw, 2.6rem); letter-spacing: .15em; margin-top: 1vh; }
+  .qrbox .url { font-size: .8rem; word-break: break-all; max-width: min(38vh, 34vw); margin-top: .5vh; color: #5b1a5e; }
+  .lobby-right { display: flex; flex-direction: column; gap: 2.5vh; min-height: 0; height: 100%; justify-content: center; }
+  .count { font-size: clamp(1.2rem, 2.4vw, 2rem); font-weight: 900; }
+  .names { display: flex; flex-wrap: wrap; gap: .6rem; align-content: flex-start; overflow: auto; max-height: 45vh; }
+  .name { background: #fff; color: #2a0f3d; font-weight: 900; padding: .5em 1em; border-radius: 10px; font-size: clamp(.9rem, 1.5vw, 1.3rem); animation: pop .3s both; }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } }
+
+  /* Question (host) */
+  .qtext {
+    margin: 0 3vw; background: #fff; color: #2a0f3d; border-radius: 14px; text-align: center;
+    font-weight: 900; font-size: clamp(1.4rem, 3.2vw, 3rem); padding: 2.2vh 2vw; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  }
+  .qtext.big { font-size: clamp(2rem, 5vw, 4.5rem); padding: 5vh 3vw; }
+  .mid { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 2vw; padding: 2vh 3vw; min-height: 0; }
+  .side { width: 12vw; display: flex; flex-direction: column; align-items: center; gap: 1vh; font-weight: 900; }
+  .side .num { font-size: clamp(1.6rem, 3vw, 3rem); }
+  .side .lbl { font-size: clamp(.8rem, 1.1vw, 1rem); color: var(--muted); }
+  .timer {
+    width: clamp(70px, 9vw, 140px); aspect-ratio: 1; border-radius: 50%; background: #864cbf;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(1.8rem, 3.5vw, 3.4rem);
+  }
+  .timer.low { background: var(--red); animation: pulse .5s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.08); } }
+  .imgwrap { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .imgwrap img, .imgwrap video { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .noimg { font-size: 8vw; opacity: .5; }
+  .readbar { height: 10px; margin: 3vh 3vw 0; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; }
+  .readbar div { height: 100%; background: var(--gold); width: 0; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh 1vw; padding: 0 2vw 2vh; }
+  .ans {
+    display: flex; align-items: center; gap: 1.2vw; min-height: 12vh; padding: 1vh 1.5vw; border-radius: 10px;
+    font-weight: 700; font-size: clamp(1rem, 2.2vw, 2rem); box-shadow: inset 0 -6px 0 rgba(0,0,0,.2); transition: opacity .3s;
+  }
+  .ans .shape { font-size: 1.4em; width: 1.4em; text-align: center; flex-shrink: 0; }
+  .ans .txt { flex: 1; text-align: left; }
+  .ans .mark { font-size: 1.2em; }
+  .a0 { background: var(--red); } .a1 { background: var(--blue); } .a2 { background: var(--yellow); } .a3 { background: var(--green); }
+  .revealed .ans.wrong { opacity: .3; }
+  .revealed .ans.right { box-shadow: inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 5px #fff; }
+  .dist { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2vw; padding-top: 2vh; }
+  .distcol { width: clamp(60px, 9vw, 140px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: .6vh; font-weight: 900; font-size: clamp(1rem, 2vw, 1.8rem); }
+  .distbar { width: 100%; border-radius: 8px 8px 0 0; min-height: 8px; transition: height .8s ease-out; }
+  .distcol.wrong { opacity: .35; }
+
+  /* Slides, leaderboard, podium */
+  .slide img { max-height: 42vh; max-width: 80vw; border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  .slide h2 { font-family: "Playfair Display", serif; font-size: clamp(2rem, 5vw, 4.5rem); }
+  .lb { width: min(900px, 90vw); display: flex; flex-direction: column; gap: 1.2vh; }
+  .lbrow { display: flex; justify-content: space-between; align-items: center; background: #fff; color: #2a0f3d; border-radius: 10px; padding: 1.4vh 2vw; font-weight: 900; font-size: clamp(1.1rem, 2.2vw, 2rem); animation: slidein .4s both; }
+  .lbrow:first-child { background: var(--gold); }
+  .lbrow .gain { color: var(--green); font-size: .65em; margin-left: .6em; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-40px); } }
+  .podium { display: flex; align-items: flex-end; gap: 2vw; height: 50vh; }
+  .step { width: clamp(120px, 18vw, 260px); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; align-items: center; padding-top: 2vh; font-weight: 900; animation: rise 1s both; color: #2a0f3d; }
+  .step .name2 { font-size: clamp(1rem, 2vw, 1.8rem); padding: 0 .5em; word-break: break-word; }
+  .step .pts { font-size: clamp(.9rem, 1.4vw, 1.3rem); opacity: .85; margin-top: .5vh; }
+  .step .medal { font-size: clamp(2rem, 4vw, 3.5rem); }
+  .p1 { height: 100%; background: var(--gold); animation-delay: 1.6s; }
+  .p2 { height: 75%; background: #c9ced6; animation-delay: .8s; }
+  .p3 { height: 55%; background: #c98b52; }
+  @keyframes rise { from { transform: translateY(100%); opacity: 0; } }
+
+  /* Player (phone) */
+  .phone { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .phead { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-weight: 900; background: rgba(0,0,0,.2); }
+  .pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; min-height: 0; }
+  .pgrid.two { grid-template-columns: 1fr; }
+  .pbtn {
+    border: 0; border-radius: 12px; color: #fff; font: 900 1.05rem "Montserrat", sans-serif; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.2);
+  }
+  .pbtn .shape { font-size: 2.6rem; line-height: 1; }
+  .pbtn:active { transform: scale(.97); }
+  .pstatus { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+  .pstatus .big { font-size: 2.2rem; font-weight: 900; }
+  .pstatus .emoji { font-size: 4rem; }
+  .pstatus.good { background: var(--green); }
+  .pstatus.bad { background: var(--red); }
+  .ptag { background: rgba(0,0,0,.25); border-radius: 999px; padding: .5em 1.2em; font-weight: 900; font-size: 1.2rem; }
+  .spinner { width: 44px; height: 44px; border: 5px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .keys { position: fixed; bottom: 8px; right: 12px; font-size: .8rem; color: rgba(255,255,255,.4); }
+  .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: .5em 1em; border-radius: 999px; font-size: .9rem; font-weight: 700; z-index: 5; }
+  .confetti { position: fixed; top: -20px; width: 10px; height: 14px; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  @media (max-width: 800px) {
+    .lobby { grid-template-columns: 1fr; }
+    .answers { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+/* =========================================================
+   QUIZ CONTENT: edit the questions here.
+   - type "slide": a title screen between rounds
+   - type "quiz":  question, time (seconds), image (URL or a file
+     next to index.html, e.g. "photos/kenya.jpg"), optional
+     "video" (file or YouTube link) instead of an image,
+     optional "double": true, answers with "correct": true
+   ========================================================= */
+const QUIZ = {
+  title: "How well do you know <em>Marina &amp; Akshath</em>?",
+  subtitle: "Scan the QR code with your phone, type your name and get ready!",
+  outro: {"type": "slide", "title": "Thank you for playing! 💍", "text": "Congratulations to the winner, and to Marina & Akshath!", "image": "https://images.unsplash.com/photo-1513151233558-d860c5398176?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxjb25mZXR0aSUyMGNlbGVicmF0aW9uJTIwcGFydHl8ZW58MXwwfHx8MTc5ODcxMTUzMXww&ixlib=rb-4.1.0"},
+  items: [
+    {
+      "type": "slide",
+      "title": "How well do you know Marina & Akshath?",
+      "text": "Grab your phones, join with the game PIN and prove you're their biggest fans! Tables can play as a team.",
+      "image": "https://images.unsplash.com/photo-1527529482837-4698179dc6ce?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx3ZWRkaW5nJTIwcmVjZXB0aW9uJTIwZ3Vlc3RzJTIwdG9hc3QlMjBjaGFtcGFnbmV8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0"
+    },
+    {
+      "type": "quiz",
+      "question": "Which show did Marina and Akshath both love as kids?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1593078165899-c7d2ac0d6aea?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx2aW50YWdlJTIwdGVsZXZpc2lvbiUyMGNhcnRvb24lMjBjaGlsZGhvb2R8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Tom & Jerry",
+          "correct": false
+        },
+        {
+          "text": "How it's made!",
+          "correct": true
+        },
+        {
+          "text": "Teletubbies",
+          "correct": false
+        },
+        {
+          "text": "The News, they were very serious kids",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Team sweet or team savoury: Marina?",
+      "time": 10,
+      "image": "https://images.unsplash.com/photo-1622405298132-74fb3fe5a236?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxjaG9jb2xhdGUlMjBjYWtlJTIwZGVzc2VydCUyMHBsYXRlfGVufDF8MHx8fDE3OTg4MzQ4MTZ8MA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Savoury",
+          "correct": false
+        },
+        {
+          "text": "Both, at the same time",
+          "correct": false
+        },
+        {
+          "text": "Sweet",
+          "correct": true
+        },
+        {
+          "text": "Whatever is on Akshath's plate",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Team sweet or team savoury: Akshath?",
+      "time": 10,
+      "image": "https://images.unsplash.com/photo-1764025248642-6b0b403ac004?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxzYWx0eSUyMHNuYWNrcyUyMGNoaXBzJTIwYm93bHxlbnwxfDB8fHwxNzk4ODM0ODE2fDA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Savoury",
+          "correct": true
+        },
+        {
+          "text": "Both, at the same time",
+          "correct": false
+        },
+        {
+          "text": "Sweet",
+          "correct": false
+        },
+        {
+          "text": "Whatever is on Marina's plate",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "What stood out to Marina about Akshath?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1758598304332-94b40ce7c7b4?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxmaXJzdCUyMG1lZXRpbmclMjBzbWlsZSUyMGV5ZSUyMGNvbnRhY3R8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "His smile",
+          "correct": false
+        },
+        {
+          "text": "His intelligence",
+          "correct": true
+        },
+        {
+          "text": "His shoes",
+          "correct": false
+        },
+        {
+          "text": "His terrible jokes",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "slide",
+      "title": "Round 2: Daily life",
+      "text": "How well do you know their mornings, phones and habits?",
+      "image": "https://images.unsplash.com/photo-1454916286212-0ea211dc68d6?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxjb3p5JTIwbW9ybmluZyUyMGNvZmZlZSUyMGJyZWFrZmFzdCUyMHRhYmxlfGVufDF8MHx8fDE3OTg4MzQ4MTZ8MA&ixlib=rb-4.1.0"
+    },
+    {
+      "type": "quiz",
+      "question": "How many alarms does Marina set in the morning?",
+      "time": 15,
+      "image": "https://images.unsplash.com/photo-1774185644574-f58862023fca?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxhbGFybSUyMGNsb2NrJTIwcmluZ2luZyUyMGJlZHNpZGV8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "4+",
+          "correct": false
+        },
+        {
+          "text": "Just one, she's a machine",
+          "correct": true
+        },
+        {
+          "text": "2–3",
+          "correct": false
+        },
+        {
+          "text": "Zero, she's built different",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "What's the most-used app on Akshath's phone?",
+      "time": 15,
+      "image": "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxzbWFydHBob25lJTIwYXBwcyUyMGhvbWUlMjBzY3JlZW58ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "WhatsApp",
+          "correct": false
+        },
+        {
+          "text": "Reminders",
+          "correct": true
+        },
+        {
+          "text": "Instagram",
+          "correct": false
+        },
+        {
+          "text": "Calculator",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "What word or phrase does Akshath say all the time?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1694878981888-7a526050b455?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxzcGVlY2glMjBidWJibGUlMjB0YWxraW5nfGVufDF8MHx8fDE3OTg4MTgyNTF8MA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "\"I'm hungry\"",
+          "correct": false
+        },
+        {
+          "text": "\"100 percent\"",
+          "correct": true
+        },
+        {
+          "text": "\"Trust me\"",
+          "correct": false
+        },
+        {
+          "text": "\"Five more minutes\"",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Who takes longer to get ready?",
+      "time": 10,
+      "image": "https://images.unsplash.com/photo-1617113352934-b6f63b843a53?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxnZXR0aW5nJTIwcmVhZHklMjBtaXJyb3IlMjBiYXRocm9vbXxlbnwxfDB8fHwxNzk4ODM0ODE2fDA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Akshath",
+          "correct": false
+        },
+        {
+          "text": "Marina",
+          "correct": false
+        },
+        {
+          "text": "Both",
+          "correct": false
+        },
+        {
+          "text": "Neither",
+          "correct": true
+        }
+      ]
+    },
+    {
+      "type": "slide",
+      "title": "Round 3: Skills & licences",
+      "text": "Dancing, driving and dreams.",
+      "image": "https://images.unsplash.com/photo-1524594152303-9fd13543fe6e?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxkYW5jZSUyMHN0dWRpbyUyMG1pcnJvciUyMGZsb29yfGVufDF8MHx8fDE3OTg4MzQ4MTZ8MA&ixlib=rb-4.1.0"
+    },
+    {
+      "type": "quiz",
+      "question": "Which dance has Marina been learning for the last 5 years?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1579539760267-b2e78d9d735e?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxkYW5jZXIlMjBwZXJmb3JtaW5nJTIwc3RhZ2UlMjBzcG90bGlnaHR8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Salsa",
+          "correct": false
+        },
+        {
+          "text": "Moonwalk",
+          "correct": false
+        },
+        {
+          "text": "Bharathanatiyam",
+          "correct": true
+        },
+        {
+          "text": "Ballet",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Why did Marina study for her driving licence?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1630406144797-821be1f35d75?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxzdHVkZW50JTIwZHJpdmVyJTIwbGVhcm5pbmclMjB0byUyMGRyaXZlJTIwY2FyfGVufDF8MHx8fDE3OTg4MzYyNzl8MA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "To go on a road trip in Iceland",
+          "correct": true
+        },
+        {
+          "text": "To go to work",
+          "correct": false
+        },
+        {
+          "text": "To go for shopping",
+          "correct": false
+        },
+        {
+          "text": "To buy her dream car",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Which licence does Akshath want to take?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1558981806-ec527fa84c39?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxtb3RvcmN5Y2xlJTIwb3BlbiUyMHJvYWR8ZW58MXwwfHx8MTc5ODc2NjE1OXww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Gun License",
+          "correct": false
+        },
+        {
+          "text": "Pilot's License",
+          "correct": true
+        },
+        {
+          "text": "Car License",
+          "correct": false
+        },
+        {
+          "text": "Boat License",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "slide",
+      "title": "Round 4: Adventures",
+      "text": "Trips, surprises and spontaneous moments.",
+      "image": "https://images.unsplash.com/photo-1522199710521-72d69614c702?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx0cmF2ZWwlMjBzdWl0Y2FzZSUyMHBhc3Nwb3J0JTIwbWFwfGVufDF8MHx8fDE3OTg4MzQ4MTZ8MA&ixlib=rb-4.1.0"
+    },
+    {
+      "type": "quiz",
+      "question": "What's the most memorable trip they've been on?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1768074753972-abb82a248c64?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxjb3VwbGUlMjB0cmF2ZWwlMjBzY2VuaWMlMjB2aWV3cG9pbnR8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Trip in Italy",
+          "correct": false
+        },
+        {
+          "text": "IKEA on a Saturday",
+          "correct": false
+        },
+        {
+          "text": "Kenya",
+          "correct": true
+        },
+        {
+          "text": "A weekend in Paris",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "What's the next trip on their bucket list?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1544945582-052b29cd29e4?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx0cm9waWNhbCUyMGJlYWNoJTIwaXNsYW5kJTIwcGFyYWRpc2V8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Their sofa, after this wedding",
+          "correct": false
+        },
+        {
+          "text": "Japan",
+          "correct": false
+        },
+        {
+          "text": "Iceland",
+          "correct": false
+        },
+        {
+          "text": "All of the above",
+          "correct": true
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Where are they going on honeymoon?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1443916568596-df5a58c445e9?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxzcG9udGFuZW91cyUyMGFkdmVudHVyZSUyMGp1bXBpbmclMjBqb3l8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "India",
+          "correct": true
+        },
+        {
+          "text": "Maldives",
+          "correct": false
+        },
+        {
+          "text": "Sri Lanka",
+          "correct": false
+        },
+        {
+          "text": "Japan",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Which came first?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1633526543814-9718c8922b7a?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxjYWxlbmRhciUyMHRpbWVsaW5lJTIwbWlsZXN0b25lc3xlbnwxfDB8fHwxNzk4ODM0ODE2fDA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Working together",
+          "correct": true
+        },
+        {
+          "text": "First trip together",
+          "correct": false
+        },
+        {
+          "text": "Meeting the parents",
+          "correct": false
+        },
+        {
+          "text": "Moving in together",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "type": "slide",
+      "title": "Final round: The sweet stuff",
+      "text": "Last chance to climb the leaderboard!",
+      "image": "https://images.unsplash.com/photo-1604702433171-33756f3f3825?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx3ZWRkaW5nJTIwY2FrZSUyMGZsb3dlcnMlMjB0YWJsZXxlbnwxfDB8fHwxNzk4ODM0ODE2fDA&ixlib=rb-4.1.0"
+    },
+    {
+      "type": "quiz",
+      "question": "What's the nicest gift one has given the other?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1513201099705-a9746e1e201f?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHx3cmFwcGVkJTIwZ2lmdCUyMGJveCUyMHJpYmJvbnxlbnwxfDB8fHwxNzk4NzM4Nzk3fDA&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Photo album",
+          "correct": true
+        },
+        {
+          "text": "A balloon",
+          "correct": true
+        },
+        {
+          "text": "Flying lesson",
+          "correct": true
+        },
+        {
+          "text": "Handmade keychain",
+          "correct": true
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "question": "Which word best describes Marina & Akshath's relationship?",
+      "time": 20,
+      "image": "https://images.unsplash.com/photo-1600251146518-aea8a1c27593?ixid=M3wyODg1NTV8MHwxfHNlYXJjaHwxfHxoZWFydCUyMHNoYXBlZCUyMGxvdmUlMjBzdW5zZXR8ZW58MXwwfHx8MTc5ODgzNDgxNnww&ixlib=rb-4.1.0",
+      "answers": [
+        {
+          "text": "Fun",
+          "correct": true
+        },
+        {
+          "text": "Loving",
+          "correct": true
+        },
+        {
+          "text": "Adventurous",
+          "correct": true
+        },
+        {
+          "text": "Sweet",
+          "correct": true
+        }
+      ]
+    }
+  ]
+};
+
+const SETTINGS = {
+  maxPoints: 1000,        // points for an instant correct answer (Kahoot style)
+  readSeconds: 4,         // time to read the question before answers appear
+  leaderboardEvery: 5,    // show the leaderboard after every N questions
+  roomPrefix: "mk-wedding-quiz-"
+};
+
+/* ========================================================= */
+const SHAPES = ["▲", "◆", "●", "■"];
+const COLORS = ["var(--red)", "var(--blue)", "var(--yellow)", "var(--green)"];
+const app = document.getElementById("app");
+const params = new URLSearchParams(location.search);
+const PEER_OPTS = params.get("peerhost")
+  ? { host: params.get("peerhost"), port: +(params.get("peerport") || 9000), path: "/", secure: false }
+  : {};
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function toast(msg, ms = 2500) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = !msg; clearTimeout(toast.h); if (msg && ms) toast.h = setTimeout(() => t.hidden = true, ms); }
+function randCode(n = 5) { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from({ length: n }, () => a[Math.floor(Math.random() * a.length)]).join(""); }
+function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function withParams(extra) {
+  const p = new URLSearchParams();
+  if (params.get("peerhost")) { p.set("peerhost", params.get("peerhost")); p.set("peerport", params.get("peerport") || 9000); }
+  Object.entries(extra).forEach(([k, v]) => p.set(k, v));
+  return location.origin + location.pathname + "?" + p.toString();
+}
+
+let actx = null;
+function beep(freq, dur, type = "sine", vol = 0.15) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = vol; o.connect(g); g.connect(actx.destination);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur); o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+function chime() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .35, "triangle"), i * 110)); }
+function confetti() {
+  const colors = ["#f2c46d", "#e21b3c", "#1368ce", "#26890c", "#ffffff", "#d89e00"];
+  for (let i = 0; i < 120; i++) {
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.left = Math.random() * 100 + "vw"; c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 2.5 + Math.random() * 2.5 + "s"; c.style.animationDelay = Math.random() * 1.2 + "s";
+    document.body.appendChild(c); setTimeout(() => c.remove(), 6000);
+  }
+}
+
+/* =========================================================
+   HOST (big screen)
+   ========================================================= */
+const HOST_KEY = "wedding-quiz-host-v2";
+let H = null;              // saved game state
+const conns = new Map();   // pid -> connection (not saved)
+let peer = null, timerRAF = null, readTimeout = null;
+const seenNames = new Set();
+
+function freshHost() {
+  return { screen: "start", room: null, idx: -1, players: {}, phase: null, q: null, quizDone: 0 };
+}
+function saveHost() { store(HOST_KEY, H); }
+
+function hostStart() {
+  H = freshHost();
+  const saved = load(HOST_KEY);
+  const canResume = saved && saved.room && saved.screen !== "start" && saved.screen !== "outro";
+  app.innerHTML = `
+    <div class="center">
+      <div class="rings">💍</div>
+      <h1 class="title">${QUIZ.title}</h1>
+      <div class="row">
+        <button class="btn" id="go">Host a new game</button>
+        ${canResume ? `<button class="btn ghost" id="resume">Resume game (${esc(saved.room)})</button>` : ""}
+      </div>
+      <div class="row" style="margin-top:2vh">
+        <input class="field" id="code" placeholder="Game code" maxlength="5" style="width:200px;text-transform:uppercase">
+        <button class="btn ghost" id="joinbtn">Join as player</button>
+      </div>
+    </div>`;
+  document.getElementById("go").onclick = () => { H = freshHost(); H.room = randCode(); H.screen = "lobby"; saveHost(); openRoom(); };
+  if (canResume) document.getElementById("resume").onclick = () => {
+    H = saved;
+    if (H.screen === "item" && (H.phase === "reading" || H.phase === "asking")) computeResults();
+    openRoom();
+  };
+  document.getElementById("joinbtn").onclick = () => {
+    const c = document.getElementById("code").value.trim().toUpperCase();
+    if (c) location.href = withParams({ join: c });
+  };
+}
+
+function openRoom(attempt = 0) {
+  app.innerHTML = `<div class="center"><div class="spinner"></div><p class="sub">Opening the game room…</p></div>`;
+  if (peer) { try { peer.destroy(); } catch (e) {} }
+  peer = new Peer(SETTINGS.roomPrefix + H.room, PEER_OPTS);
+  peer.on("open", () => { saveHost(); hostRender(); });
+  peer.on("connection", onPlayerConnection);
+  peer.on("disconnected", () => { toast("Reconnecting to the game server…", 0); setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
+  peer.on("error", err => {
+    if (err.type === "unavailable-id") {
+      // Room still held from before a refresh: wait for it to free up
+      if (attempt < 10) return setTimeout(() => openRoom(attempt + 1), 3000);
+      if (H.screen === "lobby" && !Object.keys(H.players).length) { H.room = randCode(); return openRoom(0); }
+    }
+    if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) {
+      toast("Can't reach the game server, retrying…", 0);
+      return setTimeout(() => openRoom(attempt + 1), 3000);
+    }
+    console.warn("peer error", err.type, err);
+  });
+  peer.on("open", () => toast(""));
+}
+
+function onPlayerConnection(conn) {
+  conn.on("data", d => onPlayerMessage(conn, d));
+  conn.on("close", () => {
+    if (conn.pid && conns.get(conn.pid) === conn) conns.delete(conn.pid);
+    updateLive();
+  });
+}
+
+function uniqueName(name, pid) {
+  const taken = new Set(Object.entries(H.players).filter(([p]) => p !== pid).map(([, v]) => v.name.toLowerCase()));
+  let n = name, i = 2;
+  while (taken.has(n.toLowerCase())) n = `${name} ${i++}`;
+  return n;
+}
+
+function onPlayerMessage(conn, d) {
+  if (!d || typeof d !== "object") return;
+  if (d.t === "join") {
+    const pid = String(d.pid || "").slice(0, 40);
+    const name = String(d.name || "").trim().slice(0, 20) || "Guest";
+    if (!pid) return;
+    conn.pid = pid;
+    const old = conns.get(pid);
+    if (old && old !== conn) { try { old.close(); } catch (e) {} }
+    conns.set(pid, conn);
+    if (!H.players[pid]) H.players[pid] = { name: uniqueName(name, pid), score: 0, base: 0, streak: 0 };
+    saveHost();
+    send(pid, { t: "joined", name: H.players[pid].name });
+    send(pid, stateFor(pid));
+    if (H.screen === "lobby") { beep(660, .15, "triangle", .1); hostRender(); } else updateLive();
+  }
+  if (d.t === "answer" && conn.pid && H.players[conn.pid]) {
+    const q = H.q;
+    if (H.screen !== "item" || H.phase !== "asking" || !q || q.idx !== d.idx || q.answers[conn.pid]) return;
+    const choice = d.choice | 0;
+    if (choice < 0 || choice >= QUIZ.items[H.idx].answers.length) return;
+    q.answers[conn.pid] = { choice, ms: Math.max(0, Date.now() - q.startAt) };
+    saveHost();
+    send(conn.pid, { t: "locked" });
+    updateLive();
+    const live = [...conns.keys()].filter(p => H.players[p]);
+    if (live.length && live.every(p => q.answers[p])) setTimeout(() => { if (H.phase === "asking") reveal(); }, 600);
+  }
+}
+
+function send(pid, msg) { const c = conns.get(pid); if (c && c.open) { try { c.send(msg); } catch (e) {} } }
+function syncAll() { for (const pid of conns.keys()) send(pid, stateFor(pid)); }
+
+function ranks() {
+  const list = Object.entries(H.players).sort((a, b) => b[1].score - a[1].score);
+  const r = {}; list.forEach(([pid], i) => r[pid] = i + 1);
+  return { list, r, total: list.length };
+}
+
+function stateFor(pid) {
+  const p = H.players[pid]; if (!p) return { t: "wait", msg: "Joining…" };
+  const it = QUIZ.items[H.idx];
+  const { r, total } = ranks();
+  if (H.screen === "lobby") return { t: "wait", msg: "You're in! Look for your name on the big screen 👀" };
+  if (H.screen === "item" && it.type === "slide") return { t: "wait", msg: it.title, score: p.score };
+  if (H.screen === "item" && it.type === "quiz") {
+    if (H.phase === "reading") return { t: "wait", msg: "Get ready… read the question on the big screen!", score: p.score };
+    if (H.phase === "asking") {
+      if (H.q.answers[pid]) return { t: "locked" };
+      return { t: "q", idx: H.q.idx, count: it.answers.length, texts: it.answers.map(a => a.text), double: !!it.double, endAt: H.q.endAt };
+    }
+    const res = H.q.results[pid] || { answered: false, correct: false, points: 0 };
+    return { t: "result", ...res, score: p.score, rank: r[pid], total, streak: p.streak };
+  }
+  if (H.screen === "board") return { t: "rank", score: p.score, rank: r[pid], total };
+  if (H.screen === "podium" || H.screen === "outro") return { t: "end", score: p.score, rank: r[pid], total };
+  return { t: "wait", msg: "Look at the big screen!" };
+}
+
+/* ---------- Host flow ---------- */
+function goTo(i) {
+  stopTimers();
+  if (i >= QUIZ.items.length) { H.screen = "podium"; saveHost(); hostRender(); syncAll(); return; }
+  H.idx = i; H.screen = "item";
+  const it = QUIZ.items[i];
+  if (it.type === "quiz") {
+    H.phase = "reading";
+    H.q = { idx: i, answers: {}, results: {}, startAt: 0, endAt: 0 };
+    saveHost(); hostRender(); syncAll();
+    readTimeout = setTimeout(startAsking, SETTINGS.readSeconds * 1000);
+  } else {
+    H.phase = null; saveHost(); hostRender(); syncAll();
+  }
+}
+
+function startAsking() {
+  stopTimers();
+  const it = QUIZ.items[H.idx];
+  H.phase = "asking";
+  H.q.startAt = Date.now();
+  H.q.endAt = H.q.startAt + (it.time || 20) * 1000;
+  saveHost(); hostRender(); syncAll();
+  runTimer();
+}
+
+function runTimer() {
+  let last = null;
+  const tick = () => {
+    const left = Math.max(0, (H.q.endAt - Date.now()) / 1000);
+    const shown = Math.ceil(left);
+    const el = document.getElementById("timer");
+    if (el && shown !== last) {
+      el.textContent = shown; el.classList.toggle("low", shown <= 5);
+      if (shown <= 5 && shown > 0) beep(880, .12, "square", .07);
+      last = shown;
+    }
+    if (left <= 0) return reveal();
+    timerRAF = requestAnimationFrame(tick);
+  };
+  timerRAF = requestAnimationFrame(tick);
+}
+function stopTimers() { if (timerRAF) cancelAnimationFrame(timerRAF); timerRAF = null; clearTimeout(readTimeout); }
+
+function computeResults() {
+  const it = QUIZ.items[H.idx];
+  const limit = (it.time || 20) * 1000;
+  const mult = it.double ? 2 : 1;
+  H.q.results = {};
+  for (const [pid, p] of Object.entries(H.players)) {
+    const a = H.q.answers[pid];
+    const correct = !!(a && it.answers[a.choice] && it.answers[a.choice].correct);
+    // Kahoot formula: full points at 0s, half points at the buzzer
+    const points = correct ? Math.round(SETTINGS.maxPoints * (1 - Math.min(a.ms, limit) / limit / 2)) * mult : 0;
+    p.score += points;
+    p.streak = correct ? p.streak + 1 : 0;
+    H.q.results[pid] = { answered: !!a, correct, points };
+  }
+  H.phase = "revealed";
+}
+
+function reveal() {
+  stopTimers();
+  if (H.phase !== "asking" && H.phase !== "reading") return;
+  computeResults();
+  chime(); saveHost(); hostRender(); syncAll();
+}
+
+function quizzesAfter(i) { return QUIZ.items.slice(i + 1).some(x => x.type === "quiz"); }
+
+function hostNext() {
+  const it = QUIZ.items[H.idx];
+  if (H.screen === "lobby") return goTo(0);
+  if (H.screen === "item" && it.type === "quiz") {
+    if (H.phase === "reading") return startAsking();
+    if (H.phase === "asking") return reveal();
+    H.quizDone++;
+    if (H.quizDone % SETTINGS.leaderboardEvery === 0 && quizzesAfter(H.idx)) {
+      H.screen = "board"; saveHost(); hostRender(); syncAll(); return;
+    }
+  }
+  if (H.screen === "board") {
+    Object.values(H.players).forEach(p => p.base = p.score);
+    return goTo(H.idx + 1);
+  }
+  if (H.screen === "podium") { H.screen = "outro"; saveHost(); hostRender(); syncAll(); return; }
+  goTo(H.idx + 1);
+}
+
+/* ---------- Host rendering ---------- */
+function joinUrl() { return withParams({ join: H.room }); }
+function qrImg(url) {
+  try { const q = qrcode(0, "M"); q.addData(url); q.make(); return `<img src="${q.createDataURL(10, 2)}" alt="QR code">`; }
+  catch (e) { return `<p>QR unavailable</p>`; }
+}
+function questionNumber() {
+  let n = 0, total = 0;
+  QUIZ.items.forEach((it, i) => { if (it.type === "quiz") { total++; if (i <= H.idx) n++; } });
+  return { n, total };
+}
+function media(it) {
+  if (it.video) {
+    const yt = it.video.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
+    if (yt) return `<iframe style="width:100%;height:100%;max-width:900px;border:0;border-radius:14px" src="https://www.youtube.com/embed/${yt[1]}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    return `<video src="${esc(it.video)}" controls autoplay></video>`;
+  }
+  return it.image ? `<img src="${esc(it.image)}" alt="">` : `<div class="noimg">💕</div>`;
+}
+function liveCount() { return [...conns.keys()].filter(p => H.players[p]).length; }
+function updateLive() {
+  const a = document.getElementById("acount"); if (a && H.q) a.textContent = Object.keys(H.q.answers).length;
+  const pc = document.getElementById("pcount"); if (pc) pc.textContent = liveCount();
+}
+
+function hostRender() {
+  const s = H.screen;
+  if (s === "lobby") return renderLobby();
+  if (s === "item") return QUIZ.items[H.idx].type === "slide" ? renderSlide() : renderQuestion();
+  if (s === "board") return renderBoard();
+  if (s === "podium") return renderPodium();
+  if (s === "outro") return renderOutro();
+}
+
+function renderLobby() {
+  const names = Object.values(H.players).map(p => p.name);
+  app.innerHTML = `
+    <div class="lobby">
+      <div class="qrbox">
+        ${qrImg(joinUrl())}
+        <div class="code">${esc(H.room)}</div>
+        <div class="url">${esc(joinUrl())}</div>
+      </div>
+      <div class="lobby-right">
+        <h1 class="title" style="font-size:clamp(1.8rem,4vw,3.6rem);text-align:left">${QUIZ.title}</h1>
+        <p class="sub" style="text-align:left">${esc(QUIZ.subtitle)}</p>
+        <div class="count">👥 ${names.length} player${names.length === 1 ? "" : "s"}</div>
+        <div class="names">${names.map(n => { const isNew = !seenNames.has(n); seenNames.add(n); return `<span class="name" style="${isNew ? "" : "animation:none"}">${esc(n)}</span>`; }).join("")}</div>
+        <div class="row" style="justify-content:flex-start">
+          <button class="btn" id="next" ${names.length ? "" : "disabled"}>Start the quiz</button>
+        </div>
+      </div>
+    </div>
+    <div class="keys">Space = next · F = full screen</div>`;
+  document.getElementById("next").onclick = hostNext;
+}
+
+function joinPill() { return `<span class="pill join">Join: <b>${esc(H.room)}</b> · <span id="pcount">${liveCount()}</span> online</span>`; }
+
+function renderSlide() {
+  const it = QUIZ.items[H.idx];
+  app.innerHTML = `
+    <div class="bar">${joinPill()}<span></span></div>
+    <div class="center slide">
+      ${it.image ? `<img src="${esc(it.image)}" alt="">` : `<div class="rings">💍</div>`}
+      <h2>${esc(it.title)}</h2>
+      ${it.text ? `<p class="sub">${esc(it.text)}</p>` : ""}
+      <button class="btn" id="next">Continue</button>
+    </div>`;
+  document.getElementById("next").onclick = hostNext;
+}
+
+function renderQuestion() {
+  const it = QUIZ.items[H.idx];
+  const { n, total } = questionNumber();
+  const ph = H.phase;
+  const top = `
+    <div class="bar">
+      <span class="pill">Question ${n} of ${total}</span>
+      ${it.double ? `<span class="pill double">⭐ Double points</span>` : ""}
+      ${joinPill()}
+      <button class="btn ghost small" id="next">${ph === "reading" ? "Skip ▶" : ph === "asking" ? "Stop timer" : "Next ▶"}</button>
+    </div>`;
+  if (ph === "reading") {
+    app.innerHTML = top + `
+      <div class="center"><div class="qtext big">${esc(it.question)}</div></div>
+      <div class="readbar"><div id="rb"></div></div><div style="height:4vh"></div>`;
+    requestAnimationFrame(() => { const rb = document.getElementById("rb"); rb.style.transition = `width ${SETTINGS.readSeconds}s linear`; rb.style.width = "100%"; });
+  } else {
+    const revealed = ph === "revealed";
+    const counts = it.answers.map((_, i) => Object.values(H.q.answers).filter(a => a.choice === i).length);
+    const maxC = Math.max(1, ...counts);
+    const centre = revealed
+      ? `<div class="dist">${it.answers.map((a, i) => `
+          <div class="distcol ${a.correct ? "" : "wrong"}">
+            <span>${a.correct ? "✔ " : ""}${counts[i]}</span>
+            <div class="distbar" style="background:${COLORS[i % 4]};height:${(counts[i] / maxC) * 80}%"></div>
+            <span>${SHAPES[i % 4]}</span>
+          </div>`).join("")}</div>`
+      : `<div class="imgwrap">${media(it)}</div>`;
+    app.innerHTML = top + `
+      <div class="qtext">${esc(it.question)}</div>
+      <div class="mid">
+        <div class="side"><div class="timer" id="timer">${revealed ? "✓" : Math.ceil((H.q.endAt - Date.now()) / 1000)}</div></div>
+        ${centre}
+        <div class="side"><div class="num" id="acount">${Object.keys(H.q.answers).length}</div><div class="lbl">answers</div></div>
+      </div>
+      <div class="answers ${revealed ? "revealed" : ""}">
+        ${it.answers.map((a, i) => `
+          <div class="ans a${i % 4} ${a.correct ? "right" : "wrong"}">
+            <span class="shape">${SHAPES[i % 4]}</span><span class="txt">${esc(a.text)}</span>
+            ${revealed && a.correct ? `<span class="mark">✔</span>` : ""}
+          </div>`).join("")}
+      </div>`;
+  }
+  document.getElementById("next").onclick = hostNext;
+}
+
+function renderBoard() {
+  const { list } = ranks();
+  const { n } = questionNumber();
+  app.innerHTML = `
+    <div class="bar">${joinPill()}<span class="pill">After ${n} questions</span></div>
+    <div class="center">
+      <h2 class="h">Scoreboard</h2>
+      <div class="lb">
+        ${list.slice(0, 5).map(([, p], i) => `
+          <div class="lbrow" style="animation-delay:${i * .1}s">
+            <span>${i + 1}. ${esc(p.name)}</span>
+            <span>${p.score}${p.score - p.base > 0 ? `<span class="gain">+${p.score - p.base}</span>` : ""}</span>
+          </div>`).join("") || `<p class="sub">No players yet</p>`}
+      </div>
+      <button class="btn" id="next">Next question</button>
+    </div>`;
+  document.getElementById("next").onclick = hostNext;
+  chime();
+}
+
+function renderPodium() {
+  const { list } = ranks();
+  const step = (i, cls, medal) => list[i] ? `<div class="step ${cls}"><div class="medal">${medal}</div><div class="name2">${esc(list[i][1].name)}</div><div class="pts">${list[i][1].score} pts</div></div>` : `<div class="step ${cls}" style="opacity:.2"></div>`;
+  app.innerHTML = `
+    <div class="center">
+      <h2 class="h">And the winner is…</h2>
+      <div class="podium">${step(1, "p2", "🥈")}${step(0, "p1", "🥇")}${step(2, "p3", "🥉")}</div>
+      <button class="btn" id="next">Finish</button>
+    </div>`;
+  document.getElementById("next").onclick = hostNext;
+  setTimeout(() => { confetti(); chime(); }, 2400);
+}
+
+function renderOutro() {
+  const o = QUIZ.outro || { title: "Thank you for playing!" };
+  app.innerHTML = `
+    <div class="center slide">
+      ${o.image ? `<img src="${esc(o.image)}" alt="">` : `<div class="rings">💍</div>`}
+      <h2>${esc(o.title)}</h2>
+      ${o.text ? `<p class="sub">${esc(o.text)}</p>` : ""}
+      <button class="btn ghost" id="again">Back to start</button>
+    </div>`;
+  document.getElementById("again").onclick = () => { store(HOST_KEY, undefined); hostStart(); };
+  confetti();
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (["Space", "ArrowRight", "Enter"].includes(e.code)) {
+    e.preventDefault();
+    const b = document.getElementById("next") || document.getElementById("go");
+    if (b && !b.disabled) b.click();
+  }
+  if (e.key === "f" || e.key === "F") {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.();
+  }
+});
+
+/* =========================================================
+   PLAYER (phone)
+   ========================================================= */
+const P = { room: null, pid: null, name: null, peer: null, conn: null, score: 0, last: null, retry: null };
+
+function playerInit(room) {
+  P.room = room.toUpperCase();
+  P.pid = load("wq-pid") || ("p" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+  store("wq-pid", P.pid);
+  const saved = load("wq-player");
+  if (saved && saved.room === P.room && saved.name) { P.name = saved.name; return playerConnect(); }
+  playerNameScreen();
+}
+
+function playerNameScreen(err) {
+  app.innerHTML = `
+    <div class="center">
+      <div class="rings">💍</div>
+      <h2 class="h" style="font-size:1.8rem">Marina &amp; Akshath's<br>wedding quiz</h2>
+      <p class="sub">Game code <b>${esc(P.room)}</b></p>
+      <input class="field" id="nm" placeholder="Your name" maxlength="20" autocomplete="off">
+      ${err ? `<p class="hint">${esc(err)}</p>` : ""}
+      <button class="btn" id="go">Join</button>
+    </div>`;
+  const nm = document.getElementById("nm");
+  nm.focus();
+  const go = () => {
+    const v = nm.value.trim();
+    if (!v) return nm.focus();
+    P.name = v.slice(0, 20); store("wq-player", { room: P.room, name: P.name });
+    playerConnect();
+  };
+  document.getElementById("go").onclick = go;
+  nm.onkeydown = e => { if (e.key === "Enter") go(); };
+}
+
+function playerStatus(html, cls = "") {
+  app.innerHTML = `
+    <div class="phone">
+      <div class="phead"><span>${esc(P.name || "")}</span><span>${P.score} pts</span></div>
+      <div class="pstatus ${cls}">${html}</div>
+    </div>`;
+}
+
+function playerConnect() {
+  clearTimeout(P.retry);
+  if (!P.last) playerStatus(`<div class="spinner"></div><div>Connecting to the game…</div>`);
+  if (!P.peer || P.peer.destroyed) {
+    P.peer = new Peer(undefined, PEER_OPTS);
+    P.peer.on("open", openConn);
+    P.peer.on("disconnected", () => { try { P.peer.reconnect(); } catch (e) {} });
+    P.peer.on("error", err => {
+      if (err.type === "peer-unavailable") {
+        playerStatus(`<div class="emoji">🔎</div><div class="big" style="font-size:1.4rem">Waiting for the game ${esc(P.room)} to open…</div><div class="hint">Keep this page open</div>`);
+      } else if (!P.conn || !P.conn.open) {
+        toast("Connection problem, retrying…");
+      }
+      scheduleRetry();
+    });
+  } else if (P.peer.open) openConn();
+}
+
+function openConn() {
+  if (P.conn && P.conn.open) return;
+  const c = P.peer.connect(SETTINGS.roomPrefix + P.room, { reliable: true });
+  P.conn = c;
+  c.on("open", () => { toast(""); c.send({ t: "join", pid: P.pid, name: P.name }); });
+  c.on("data", onHostMessage);
+  c.on("close", () => { if (P.conn === c) { toast("Lost connection, reconnecting…", 0); scheduleRetry(); } });
+  c.on("error", () => scheduleRetry());
+}
+function scheduleRetry() { clearTimeout(P.retry); P.retry = setTimeout(playerConnect, 2500); }
+
+function onHostMessage(m) {
+  if (!m || typeof m !== "object") return;
+  if (typeof m.score === "number") P.score = m.score;
+  if (m.t === "joined") { P.name = m.name; store("wq-player", { room: P.room, name: P.name }); return; }
+  P.last = m;
+  if (m.t === "wait") return playerStatus(`<div class="emoji">💍</div><div class="big" style="font-size:1.5rem">${esc(m.msg)}</div>`);
+  if (m.t === "q") return playerQuestion(m);
+  if (m.t === "locked") return playerStatus(`<div class="spinner"></div><div class="big" style="font-size:1.6rem">Answer locked in!</div><div>Waiting for the others…</div>`);
+  if (m.t === "result") {
+    if (!m.answered) return playerStatus(`<div class="emoji">⏰</div><div class="big">Too slow!</div><div class="ptag">You're in ${ordinal(m.rank)} place</div>`, "bad");
+    if (m.correct) {
+      if (navigator.vibrate) navigator.vibrate(120);
+      return playerStatus(`<div class="emoji">✅</div><div class="big">Correct!</div><div class="ptag">+${m.points} points</div>${m.streak > 1 ? `<div>🔥 Answer streak: ${m.streak}</div>` : ""}<div>You're in ${ordinal(m.rank)} place</div>`, "good");
+    }
+    if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+    return playerStatus(`<div class="emoji">❌</div><div class="big">Incorrect</div><div class="ptag">You're in ${ordinal(m.rank)} place</div><div>Don't give up!</div>`, "bad");
+  }
+  if (m.t === "rank") return playerStatus(`<div class="emoji">📊</div><div class="big">${ordinal(m.rank)} place</div><div class="ptag">${m.score} points</div><div>out of ${m.total} players</div>`);
+  if (m.t === "end") {
+    const medal = ["🥇", "🥈", "🥉"][m.rank - 1] || "🎉";
+    if (m.rank <= 3) confetti();
+    return playerStatus(`<div class="emoji">${medal}</div><div class="big">You finished ${ordinal(m.rank)}!</div><div class="ptag">${m.score} points</div><div>Thanks for playing! 💍</div>`);
+  }
+}
+
+function playerQuestion(m) {
+  app.innerHTML = `
+    <div class="phone">
+      <div class="phead"><span>${esc(P.name)}</span><span>${m.double ? "⭐ Double · " : ""}${P.score} pts</span></div>
+      <div class="pgrid ${m.count <= 2 ? "two" : ""}">
+        ${Array.from({ length: m.count }, (_, i) => `
+          <button class="pbtn" data-i="${i}" style="background:${COLORS[i % 4]}">
+            <span class="shape">${SHAPES[i % 4]}</span><span>${esc(m.texts[i])}</span>
+          </button>`).join("")}
+      </div>
+    </div>`;
+  app.querySelectorAll(".pbtn").forEach(b => b.onclick = () => {
+    if (!P.conn || !P.conn.open) return toast("Reconnecting… try again in a second");
+    P.conn.send({ t: "answer", idx: m.idx, choice: +b.dataset.i });
+    playerStatus(`<div class="spinner"></div><div class="big" style="font-size:1.6rem">Answer sent…</div>`);
+  });
+}
+
+/* ---------- Boot ---------- */
+if (typeof Peer === "undefined") {
+  app.innerHTML = `<div class="center"><h2 class="h">Couldn't load the game</h2><p class="sub">Check the internet connection and reload the page.</p></div>`;
+} else if (params.get("join")) {
+  playerInit(params.get("join"));
+} else {
+  hostStart();
+}
+</script>
+</body>
+</html>
